@@ -6,15 +6,26 @@ let channel=null;
 
 const EXCHANGE_NAME = 'facebook_events';
 
-async function connectToRabbitMQ() {
-    try {
-        connection = await amqp.connect(process.env.RABBITMQ_URL);
-        channel = await connection.createChannel();
-        await channel.assertExchange(EXCHANGE_NAME, 'direct', { durable: true });
-        logger.info('Connected to RabbitMQ');
-    } catch (error) {
-        logger.error('Failed to connect to RabbitMQ', { error: error.message, stack: error.stack });
-        throw error;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function connectToRabbitMQ(retries = 5, delayMs = 2000) {
+    for (let attempt = 1; attempt <= retries; attempt++) {
+        try {
+            connection = await amqp.connect(process.env.RABBITMQ_URL);
+            channel = await connection.createChannel();
+            await channel.assertExchange(EXCHANGE_NAME, 'direct', { durable: true });
+            logger.info('Connected to RabbitMQ');
+            return;
+        } catch (error) {
+            logger.error(`Failed to connect to RabbitMQ (attempt ${attempt}/${retries})`, {
+                error: error.message,
+                stack: error.stack,
+            });
+            if (attempt === retries) {
+                throw error;
+            }
+            await sleep(delayMs);
+        }
     }
 }
 

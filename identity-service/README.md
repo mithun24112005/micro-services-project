@@ -59,6 +59,14 @@ Create `.env` from `.env.example` in this directory.
 
 The `JWT_SECRET` must match the API gateway's value for protected gateway routes to validate tokens.
 
+### Development and production MongoDB
+
+- **Local development outside Docker:** set `MONGO_URI=mongodb://localhost:27017/identity-service` in this service's ignored `.env`. Run MongoDB on the development machine.
+- **Production:** configure `MONGO_URI` as a secret environment variable in the deployment platform, using the Atlas URI for the `identity-service` database. URL-encode special characters in the database password. Do not put production credentials in `.env.example`, source code, or commits.
+- **Docker Compose:** `localhost` inside a container is not the host machine. Compose defaults to `mongodb://host.docker.internal:27017/identity-service` to reach MongoDB on the Windows host. Setting the optional root `MONGODB_URI` makes Compose use that URI instead; see the root README for setup.
+
+The application reads `process.env.MONGO_URI`, so deployments can provide the production value without changing code. The Atlas credential previously pasted into chat should be rotated before it is used.
+
 ## Run locally
 
 ```powershell
@@ -68,7 +76,7 @@ Copy-Item .env.example .env
 npm run dev
 ```
 
-MongoDB and Redis must be available. The service logs MongoDB connection failures and uses Redis for request limiting.
+For local development, MongoDB and Redis must be available. The service logs MongoDB connection failures and uses Redis for request limiting.
 
 ## Data
 

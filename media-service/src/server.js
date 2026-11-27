@@ -40,7 +40,7 @@ const startServer = async () => {
         });
     }
     catch (error) {
-        logger.error('Failed to connect to MongoDB', { error: error.message, stack: error.stack });
+        logger.error('Failed to connect to required services', { error: error.message, stack: error.stack });
         process.exitCode = 1;
     }
 };

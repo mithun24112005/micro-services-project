@@ -2,7 +2,7 @@
 
 A Node.js and Express backend split into five small services: an API gateway, identity, posts, media, and search. Each service owns its routes and data operations. The services use MongoDB for persistent records, Redis for rate limiting and caching, and RabbitMQ to share post lifecycle events.
 
-This repository is intended for local development and learning. It does not currently include a container orchestration file, automated test suite, or production deployment configuration.
+This repository is intended for local development and learning. It includes a Docker Compose setup for local infrastructure and service containers, but not a production deployment configuration or a configured automated test suite.
 
 ## Contents
 
@@ -135,13 +135,34 @@ You can also open a terminal in a service directory and run `npm ci` there.
 
 ### 3. Start infrastructure
 
-Start MongoDB, Redis, and RabbitMQ before starting the services. The default local URLs in the example files are:
+For native local development, start MongoDB (or use an Atlas connection URI), Redis, and RabbitMQ before starting the services. The default local URLs in the service example files are:
 
 - MongoDB: `mongodb://localhost:27017/<service-database>`
 - Redis: `redis://localhost:6379`
 - RabbitMQ: `amqp://localhost:5672`
 
 Adjust the URLs if your local installations use different hosts, ports, users, or passwords.
+
+## Run with Docker Compose
+
+Docker Desktop (or Docker Engine with Compose) is required. Compose builds each service image, creates Redis and RabbitMQ, and uses service names as internal DNS names. MongoDB is external to Compose. By default, containers connect to MongoDB running on the Windows host through `host.docker.internal`, using a separate database per service.
+
+1. If using a local MongoDB installation, start it on the host at port `27017`; no root `.env` file is needed for MongoDB.
+2. To use MongoDB Atlas instead, copy the root `.env.example` to `.env`, uncomment `MONGODB_URI`, and set it to your Atlas connection URI. URL-encode any special characters in the database password. All services will use the database named in that URI.
+3. Create each service's `.env` from its `.env.example` as described above. These files supply the gateway/identity JWT secret and Cloudinary credentials.
+4. Make sure `JWT_SECRET` is identical in `api-gateway/.env` and `identity-service/.env`.
+5. From the repository root, build and start the stack:
+
+   ```powershell
+   docker-compose up --build
+   ```
+
+6. Open the API at `http://localhost:3000`. RabbitMQ management UI is at `http://localhost:15672` using the credentials configured in the root `.env` or the local defaults in Compose.
+7. Stop the stack with `Ctrl+C`, or run `docker-compose down`. MongoDB data is managed by the host or Atlas and is not removed when containers stop.
+
+The `docker-compose.yml` overrides MongoDB URLs from service `.env` files with per-service host defaults, or the optional root `MONGODB_URI` when set. It also overrides Redis/RabbitMQ URLs with container DNS names. Treat root and service `.env` files as secrets; never commit them.
+
+The service ports are also published to the host for direct local testing: identity `3001`, post `3002`, media `3003`, and search `3004`.
 
 ## Run the services
 
@@ -268,7 +289,7 @@ Each service has a matching `.env.example`; this table summarizes the common var
 |---|---|---|
 | `PORT` | All services | HTTP listener port. Defaults are 3000–3004 as listed above. |
 | `NODE_ENV` | All services | Environment label, commonly `development` locally. |
-| `MONGO_URI` | Identity, post, media, search | MongoDB connection string. Use a distinct database name per service. |
+| `MONGO_URI` | Identity, post, media, search | MongoDB connection string. Under Compose, defaults to host MongoDB with a separate database per service; optional root `MONGODB_URI` overrides all four. |
 | `REDIS_URL` | Gateway, identity, post, search | Redis connection string. |
 | `RABBITMQ_URL` | Post, media, search | RabbitMQ AMQP connection string. |
 | `JWT_SECRET` | Gateway and identity | Shared secret for signing and validating access tokens. |
@@ -293,7 +314,7 @@ Each service has a matching `.env.example`; this table summarizes the common var
 
 | Symptom | Checks |
 |---|---|
-| A service cannot connect to MongoDB | Confirm MongoDB is running and `MONGO_URI` points to the correct database and credentials. |
+| A service cannot connect to MongoDB | For native runs, confirm MongoDB is running and `MONGO_URI` is correct. Under Compose, check host MongoDB is listening on port `27017` or verify the optional root `.env` `MONGODB_URI`, Atlas network access, and database-user permissions. |
 | Redis connection refused | Start Redis and confirm the service's `REDIS_URL`. Gateway and search startup require Redis to be reachable. |
 | RabbitMQ connection or event errors | Start RabbitMQ, check `RABBITMQ_URL`, and confirm post/media/search services are running. |
 | Gateway returns a proxy error | Confirm the target service is listening on its configured URL and port; compare the relevant `*_SERVICE_URL` with the service's `PORT`. |
@@ -304,7 +325,6 @@ Each service has a matching `.env.example`; this table summarizes the common var
 
 ## Known limitations
 
-- No Docker Compose or other infrastructure provisioning file is included.
 - Package `test` scripts are placeholders; no automated project test suite is configured.
 - The gateway and service rate limits are local configuration and need production review.
 - Search results are not currently filtered by the requesting user.
