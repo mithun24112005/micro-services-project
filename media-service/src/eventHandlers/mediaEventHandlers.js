@@ -1,6 +1,6 @@
-import logger from '../src/utils/logger.js';
-import Media from '../src/models/Media.js';
-import { deleteMediaFromCloudinary } from '../src/utils/cloudinary.js';
+import logger from '../utils/logger.js';
+import Media from '../models/Media.js';
+import { deleteMediaFromCloudinary } from '../utils/cloudinary.js';
 
 const handleMediaDeletedEvent = async (eventData) => {
     const { postId, mediaIds } = eventData;

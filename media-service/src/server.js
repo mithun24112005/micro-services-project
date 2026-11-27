@@ -8,7 +8,7 @@ import helmet from 'helmet';
 import logger from './utils/logger.js';
 import errorHandler from './middleware/errorHandler.js';
 import { connectToRabbitMQ, consumeFromRabbitMQ } from './utils/rabbitmq.js';
-import { handleMediaDeletedEvent } from '../eventHandlers/mediaEventHandlers.js';
+import { handleMediaDeletedEvent } from './eventHandlers/mediaEventHandlers.js';
 
 const PORT = process.env.PORT || 3003;
 const app = express();
