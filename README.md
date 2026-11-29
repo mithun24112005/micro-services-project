@@ -28,6 +28,7 @@ The application currently supports:
 - Creating, listing, retrieving, and deleting posts.
 - Uploading files to Cloudinary and storing their metadata in MongoDB.
 - Full-text search over post content.
+- One-to-one text chat with Socket.IO realtime delivery, cursor history, offline synchronization, and Redis-backed presence.
 - RabbitMQ events that keep search records and media cleanup in sync with post creation and deletion.
 - Redis-backed rate limiting and caching in the gateway and services that use Redis.
 
@@ -48,6 +49,10 @@ flowchart LR
     Media --> MediaDB[(MongoDB)]
     Media --> Cloudinary[Cloudinary]
     Search --> SearchDB[(MongoDB)]
+    Client --> Chat[Chat Service :3005]
+    Chat --> ChatDB[(MongoDB)]
+    Chat --> Redis
+    Chat --> Identity
 
     Gateway --> Redis[(Redis)]
     Identity --> Redis
@@ -63,8 +68,9 @@ flowchart LR
 
 1. Clients call the API gateway on port `3000`.
 2. The gateway forwards identity requests without requiring a JWT. It checks the Bearer access token for post, media, and search requests.
-3. For authenticated proxied requests, the gateway forwards the JWT's `id` claim as `X-User-Id`.
-4. Each service validates the headers it receives and performs its own data operations.
+3. The gateway proxies chat REST requests to Chat Service, while Socket.IO connects directly to Chat Service on port `3005`.
+4. Chat Service validates the JWT itself and does not trust the gateway's `X-User-Id` header.
+5. Each service validates the headers it receives and performs its own data operations.
 
 ### Event flow
 
@@ -83,6 +89,7 @@ Post events are asynchronous relative to the read APIs. A newly created post can
 | Post service | 3002 | Post CRUD, Redis post-list cache, and post lifecycle events | [post-service/README.md](./post-service/README.md) |
 | Media service | 3003 | Multipart upload to Cloudinary, media metadata, and post-deletion cleanup | [media-service/README.md](./media-service/README.md) |
 | Search service | 3004 | Full-text post search, RabbitMQ indexing, and Redis search-result cache | [search-service/README.md](./search-service/README.md) |
+| Chat service | 3005 | One-to-one text messaging, MongoDB history, Socket.IO delivery, cursor sync, and Redis presence | [chat-service/README.md](./chat-service/README.md) |
 
 Each service README lists its configuration, endpoints, and local run instructions.
 
@@ -248,6 +255,22 @@ In Postman, choose **Body → form-data**, add a key named `file`, change its ty
 
 Search requires a Bearer access token through the gateway. A direct search-service request instead requires an `X-User-Id` header.
 
+### Chat
+
+Chat REST endpoints require a Bearer access token through the gateway. Socket.IO connects directly to `http://localhost:3005` with the token in the handshake and uses WebSocket-only transport.
+
+| Method | Gateway path | Purpose |
+|---|---|---|
+| `POST` | `/v1/chat/conversations` | Create or retrieve a one-to-one conversation with another user. |
+| `GET` | `/v1/chat/conversations` | List the authenticated user's conversations. |
+| `GET` | `/v1/chat/conversations/:conversationId` | Retrieve one conversation. |
+| `GET` | `/v1/chat/conversations/:conversationId/messages` | Retrieve cursor-paginated message history. |
+| `POST` | `/v1/chat/sync` | Synchronize messages newer than per-conversation cursors. |
+| `GET` | `/v1/chat/users/search?username=<query>` | Search public usernames. |
+| `GET` | `/v1/chat/users/:userId/presence` | Read presence for the other participant in a shared conversation. |
+
+Socket.IO application events are `conversation:subscribe`, `conversation:unsubscribe`, `message:send`, `message:new`, `presence:update`, and `error`. Messages are persisted before they are broadcast.
+
 ## Postman quick start
 
 1. Register with `POST http://localhost:3000/v1/auth/register` using JSON such as:
@@ -291,12 +314,22 @@ Each service has a matching `.env.example`; this table summarizes the common var
 | `NODE_ENV` | All services | Environment label, commonly `development` locally. |
 | `MONGO_URI` | Identity, post, media, search | MongoDB connection string. Under Compose, defaults to host MongoDB with a separate database per service; optional root `MONGODB_URI` overrides all four. |
 | `REDIS_URL` | Gateway, identity, post, search | Redis connection string. |
+| `REDIS_KEY_PREFIX` | Chat | Redis key namespace, normally `chat:`. |
 | `RABBITMQ_URL` | Post, media, search | RabbitMQ AMQP connection string. |
 | `JWT_SECRET` | Gateway and identity | Shared secret for signing and validating access tokens. |
 | `IDENTITY_SERVICE_URL` | Gateway | Identity upstream, normally `http://localhost:3001`. |
 | `POST_SERVICE_URL` | Gateway | Post upstream, normally `http://localhost:3002`. |
 | `MEDIA_SERVICE_URL` | Gateway | Media upstream, normally `http://localhost:3003`. |
 | `SEARCH_SERVICE_URL` | Gateway | Search upstream, normally `http://localhost:3004`. |
+| `CHAT_SERVICE_URL` | Gateway | Chat upstream for REST, normally `http://localhost:3005`. |
+| `INTERNAL_SERVICE_TOKEN` | Compose, identity, chat | One root token injected into Identity and Chat for private user lookup calls. |
+| `SOCKET_IO_ALLOWED_ORIGINS` | Chat | Comma-separated allowed browser origins for Socket.IO. |
+| `MESSAGE_MAX_LENGTH` | Chat | Maximum text message length; v1 uses 4000. |
+| `MESSAGE_RATE_LIMIT_POINTS` | Chat | Per-user message rate-limit points. |
+| `MESSAGE_RATE_LIMIT_DURATION_SECONDS` | Chat | Per-user message rate-limit window. |
+| `PRESENCE_TTL_SECONDS` | Chat | Redis connection-entry TTL. |
+| `PRESENCE_HEARTBEAT_SECONDS` | Chat | Server heartbeat interval for active sockets. |
+| `PRESENCE_CLEANUP_INTERVAL_SECONDS` | Chat | Bounded stale-presence cleanup interval. |
 | `CLOUDINARY_CLOUD_NAME` | Media | Cloudinary cloud name. |
 | `CLOUDINARY_API_KEY` | Media | Cloudinary API key. |
 | `CLOUDINARY_API_SECRET` | Media | Cloudinary API secret. Keep private. |

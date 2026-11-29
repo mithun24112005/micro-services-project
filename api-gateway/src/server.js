@@ -1,4 +1,5 @@
 import express from 'express';
+import crypto from 'node:crypto';
 import dotenv from 'dotenv';
 import cors from 'cors';
 import Redis from 'ioredis';
@@ -17,6 +18,7 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const MEDIA_SERVICE_URL = process.env.MEDIA_SERVICE_URL || 'http://localhost:3003';
 const SEARCH_SERVICE_URL = process.env.SEARCH_SERVICE_URL || 'http://localhost:3004';
+const CHAT_SERVICE_URL = process.env.CHAT_SERVICE_URL || 'http://localhost:3005';
 const redisClient = new Redis(process.env.REDIS_URL);
 
 app.use(helmet());
@@ -110,6 +112,20 @@ app.use('/v1/search', validateToken, proxy(SEARCH_SERVICE_URL, {
     }
 }));
 
+// REST proxy for the chat service. Socket.IO connects directly to chat-service.
+app.use('/v1/chat', validateToken, proxy(CHAT_SERVICE_URL, {
+    ...proxyOptions,
+    proxyReqOptDecorator: (proxyReqOpts, srcReq) => {
+        proxyReqOpts.headers['content-type'] = 'application/json';
+        proxyReqOpts.headers['x-request-id'] = srcReq.headers['x-request-id'] || crypto.randomUUID();
+        return proxyReqOpts;
+    },
+    userResDecorator: (proxyRes, proxyResData) => {
+        logger.info(`Response from chat service: ${proxyRes.statusCode}`);
+        return proxyResData;
+    },
+}));
+
 app.use(errorHandler);
 
 app.get('/', (req, res) => {
@@ -122,5 +138,6 @@ app.listen(PORT, () => {
     logger.info('Post service proxy configured');
     logger.info('Media service proxy configured');
     logger.info('Search service proxy configured');
+    logger.info('Chat service REST proxy configured');
     logger.info('Redis client initialized for rate limiting');
 });

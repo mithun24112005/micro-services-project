@@ -36,6 +36,8 @@ services:
       POST_SERVICE_URL: http://post-service:3002
       MEDIA_SERVICE_URL: http://media-service:3003
       SEARCH_SERVICE_URL: http://search-service:3004
+      CHAT_SERVICE_URL: http://chat-service:3005
+      JWT_SECRET: "${JWT_SECRET:-replace-with-the-same-random-secret-used-by-identity-service}"
     depends_on:
       redis:
         condition: service_healthy
@@ -57,6 +59,8 @@ services:
     environment:
       MONGO_URI: "${MONGODB_URI:-mongodb://host.docker.internal:27017/identity-service}"
       REDIS_URL: redis://redis:6379
+      JWT_SECRET: "${JWT_SECRET:-replace-with-the-same-random-secret-used-by-identity-service}"
+      INTERNAL_SERVICE_TOKEN: "${INTERNAL_SERVICE_TOKEN:-change-this-local-internal-service-token}"
     depends_on:
       redis:
         condition: service_healthy
@@ -105,3 +109,24 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+
+  chat-service:
+    build: ./chat-service
+    ports:
+      - "3005:3005"
+    env_file:
+      - ./chat-service/.env
+    environment:
+      PORT: 3005
+      MONGO_URI: "${MONGODB_URI:-mongodb://host.docker.internal:27017/chat-service}"
+      REDIS_URL: redis://redis:6379
+      REDIS_KEY_PREFIX: "chat:"
+      IDENTITY_SERVICE_URL: http://identity-service:3001
+      JWT_SECRET: "${JWT_SECRET:-replace-with-the-same-random-secret-used-by-identity-service}"
+      INTERNAL_SERVICE_TOKEN: "${INTERNAL_SERVICE_TOKEN:-change-this-local-internal-service-token}"
+      SOCKET_IO_ALLOWED_ORIGINS: "${SOCKET_IO_ALLOWED_ORIGINS:-http://localhost:3000}"
+    depends_on:
+      redis:
+        condition: service_healthy
+      identity-service:
+        condition: service_started

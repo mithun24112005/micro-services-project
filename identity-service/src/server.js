@@ -7,6 +7,7 @@ import {RateLimiterRedis} from 'rate-limiter-flexible';
 import rateLimit from 'express-rate-limit';
 import RedisStore from 'rate-limit-redis';
 import routes from './routes/identityService.js';
+import internalUserRoutes from './routes/internalUserRoutes.js';
 import errorHandler from './middleware/errorHandler.js';
 
 const PORT = process.env.PORT || 3001;
@@ -63,6 +64,7 @@ app.use('/api/auth/register', sensitiveRateLimiter);
 
 // routes
 app.use('/api/auth', routes);
+app.use('/api/internal/users', internalUserRoutes);
 
 // error handling middleware
 app.use(errorHandler);
