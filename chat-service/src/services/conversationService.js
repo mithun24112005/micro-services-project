@@ -85,6 +85,7 @@ const listConversations = async (userId) => {
         .sort({ lastMessageAt: -1, updatedAt: -1 })
         .limit(100);
     const allParticipantIds = [...new Set(conversations.flatMap((conversation) => conversation.participants))];
+    if (allParticipantIds.length === 0) return [];
     const users = await lookupUsers(allParticipantIds);
     const usersById = new Map(users.map((user) => [user.id, user]));
 

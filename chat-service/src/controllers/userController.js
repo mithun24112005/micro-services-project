@@ -1,6 +1,14 @@
 import { getSharedConversation } from '../services/conversationService.js';
-import { searchUsers } from '../services/identityClient.js';
+import { listUsers, searchUsers } from '../services/identityClient.js';
 import { getPresence } from '../services/presenceService.js';
+
+const listUsersController = async (req, res, next) => {
+    try {
+        return res.status(200).json({ success: true, users: await listUsers(req.user.userId) });
+    } catch (error) {
+        return next(error);
+    }
+};
 
 const searchUsersController = async (req, res, next) => {
     try {
@@ -23,4 +31,4 @@ const getUserPresence = async (req, res, next) => {
     }
 };
 
-export { getUserPresence, searchUsersController };
+export { getUserPresence, listUsersController, searchUsersController };

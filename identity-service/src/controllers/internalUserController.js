@@ -8,6 +8,26 @@ const publicUser = (user) => ({
     username: user.username,
 });
 
+const listUsers = async (req, res, next) => {
+    try {
+        const excludeUserId = typeof req.query.excludeUserId === 'string' ? req.query.excludeUserId.trim() : '';
+        if (excludeUserId && !mongoose.isValidObjectId(excludeUserId)) {
+            return res.status(400).json({ success: false, message: 'excludeUserId must be a valid user ID' });
+        }
+
+        const filter = excludeUserId ? { _id: { $ne: excludeUserId } } : {};
+        const users = await User.find(filter)
+            .select('_id username')
+            .sort({ username: 1 })
+            .limit(100)
+            .lean();
+
+        return res.status(200).json({ success: true, users: users.map(publicUser) });
+    } catch (error) {
+        return next(error);
+    }
+};
+
 const searchUsers = async (req, res, next) => {
     try {
         const username = typeof req.query.username === 'string' ? req.query.username.trim() : '';
@@ -52,4 +72,4 @@ const lookupUsers = async (req, res, next) => {
     }
 };
 
-export { searchUsers, lookupUsers };
+export { listUsers, searchUsers, lookupUsers };

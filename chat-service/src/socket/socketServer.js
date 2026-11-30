@@ -2,9 +2,8 @@ import { createAdapter } from '@socket.io/redis-adapter';
 import { Server } from 'socket.io';
 import Joi from 'joi';
 import { redisPubClient, redisSubClient } from '../config/redis.js';
-import Conversation from '../models/Conversation.js';
 import { getConversationForUser } from '../services/conversationService.js';
-import { heartbeat, registerConnection, removeOrCleanup } from '../services/presenceService.js';
+import { getOnlineUserIds, heartbeat, registerConnection, removeOrCleanup } from '../services/presenceService.js';
 import { sendMessage, serializeMessage } from '../services/messageService.js';
 import authenticateSocket from './socketAuth.js';
 
@@ -18,7 +17,7 @@ const messageSchema = Joi.object({
 const roomName = (conversationId) => `conversation:${conversationId}`;
 const userRoom = (userId) => `user:${userId}`;
 
-const allowedOrigins = () => (process.env.SOCKET_IO_ALLOWED_ORIGINS || 'http://localhost:3000')
+const allowedOrigins = () => (process.env.SOCKET_IO_ALLOWED_ORIGINS || 'http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173,http://127.0.0.1:3000')
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean);
@@ -29,18 +28,11 @@ const errorPayload = (error) => ({
 });
 
 const broadcastPresence = async (io, userId, presence) => {
-    const conversations = await Conversation.find({ participants: String(userId) }).select('participants').lean();
-    const peerIds = new Set(
-        conversations.flatMap((conversation) => conversation.participants)
-            .filter((participantId) => participantId !== String(userId)),
-    );
-    for (const peerId of peerIds) {
-        io.to(userRoom(peerId)).emit('presence:update', {
-            userId: String(userId),
-            online: presence.online,
-            lastSeenAt: presence.lastSeenAt || null,
-        });
-    }
+    io.emit('presence:update', {
+        userId: String(userId),
+        online: presence.online,
+        lastSeenAt: presence.lastSeenAt || null,
+    });
 };
 
 const createSocketServer = (httpServer) => {
@@ -65,6 +57,7 @@ const createSocketServer = (httpServer) => {
         try {
             await registerConnection(userId, socket.id);
             socket.join(userRoom(userId));
+            socket.emit('presence:snapshot', await getOnlineUserIds());
             await broadcastPresence(io, userId, { online: true });
         } catch (error) {
             socket.emit('error', { code: 'PRESENCE_UNAVAILABLE', message: 'Presence is temporarily unavailable' });

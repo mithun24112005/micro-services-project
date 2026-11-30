@@ -1,6 +1,6 @@
 # Social Media Microservices
 
-A Node.js and Express backend split into five small services: an API gateway, identity, posts, media, and search. Each service owns its routes and data operations. The services use MongoDB for persistent records, Redis for rate limiting and caching, and RabbitMQ to share post lifecycle events.
+A Node.js and Express backend split into six small services: an API gateway, identity, posts, media, search, and chat. Each service owns its routes and data operations. The services use MongoDB for persistent records, Redis for rate limiting and caching, and RabbitMQ to share post lifecycle events.
 
 This repository is intended for local development and learning. It includes a Docker Compose setup for local infrastructure and service containers, but not a production deployment configuration or a configured automated test suite.
 
@@ -11,6 +11,7 @@ This repository is intended for local development and learning. It includes a Do
 - [Services](#services)
 - [Requirements](#requirements)
 - [Local setup](#local-setup)
+- [Frontend](#frontend)
 - [Run the services](#run-the-services)
 - [API reference](#api-reference)
 - [Postman quick start](#postman-quick-start)
@@ -136,6 +137,7 @@ Push-Location .\identity-service; npm ci; Pop-Location
 Push-Location .\post-service; npm ci; Pop-Location
 Push-Location .\media-service; npm ci; Pop-Location
 Push-Location .\search-service; npm ci; Pop-Location
+Push-Location .\chat-service; npm ci; Pop-Location
 ```
 
 You can also open a terminal in a service directory and run `npm ci` there.
@@ -169,7 +171,48 @@ Docker Desktop (or Docker Engine with Compose) is required. Compose builds each 
 
 The `docker-compose.yml` overrides MongoDB URLs from service `.env` files with per-service host defaults, or the optional root `MONGODB_URI` when set. It also overrides Redis/RabbitMQ URLs with container DNS names. Treat root and service `.env` files as secrets; never commit them.
 
-The service ports are also published to the host for direct local testing: identity `3001`, post `3002`, media `3003`, and search `3004`.
+The service ports are also published to the host for direct local testing: identity `3001`, post `3002`, media `3003`, search `3004`, and chat `3005`.
+
+## Frontend
+
+The React/Vite client lives in `frontend/` and uses the API gateway for REST requests. Socket.IO connects directly to the chat service.
+
+### Frontend setup
+
+```powershell
+Set-Location .\frontend
+npm ci
+Copy-Item .env.example .env
+```
+
+Set these frontend variables in `frontend/.env` when the local ports differ:
+
+```env
+VITE_API_BASE_URL=http://localhost:3000/v1
+VITE_CHAT_SOCKET_URL=http://localhost:3005
+```
+
+Run the development client:
+
+```powershell
+npm run dev
+```
+
+Create a production bundle:
+
+```powershell
+npm run build
+```
+
+The frontend currently supports authentication, paginated posts, Cloudinary media upload, full-text search, one-to-one chat with history and reconnect sync, light/dark/system appearance, and explicit backend limitation states. It does not invent likes, comments, follows, stories, profile editing, group chat, read receipts, or typing indicators. For local WebSocket access, set `SOCKET_IO_ALLOWED_ORIGINS=http://localhost:5173,http://localhost:3000` in the chat service environment, or use the values in `chat-service/.env.example`.
+
+Frontend implementation notes:
+
+- [Redesign audit](./docs/frontend-redesign-audit.md)
+- [Design system](./docs/design-system.md)
+- [Architecture](./docs/frontend-architecture.md)
+- [Backend integration](./docs/frontend-backend-integration.md)
+- [UI quality checklist](./docs/ui-quality-checklist.md)
 
 ## Run the services
 

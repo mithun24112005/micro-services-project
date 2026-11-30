@@ -124,7 +124,7 @@ services:
       IDENTITY_SERVICE_URL: http://identity-service:3001
       JWT_SECRET: "${JWT_SECRET:-replace-with-the-same-random-secret-used-by-identity-service}"
       INTERNAL_SERVICE_TOKEN: "${INTERNAL_SERVICE_TOKEN:-change-this-local-internal-service-token}"
-      SOCKET_IO_ALLOWED_ORIGINS: "${SOCKET_IO_ALLOWED_ORIGINS:-http://localhost:3000}"
+      SOCKET_IO_ALLOWED_ORIGINS: "${SOCKET_IO_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173,http://127.0.0.1:3000}"
     depends_on:
       redis:
         condition: service_healthy

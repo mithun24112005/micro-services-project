@@ -110,6 +110,8 @@ const getPresence = async (userId) => {
     }
 };
 
+const getOnlineUserIds = async () => redisClient.smembers(prefix('known-users'));
+
 const scanKnownUsers = async () => {
     const key = prefix('known-users');
     let cursor = '0';
@@ -140,6 +142,7 @@ const startCleanup = () => {
 };
 
 export {
+    getOnlineUserIds,
     getPresence,
     heartbeat,
     rebuildKnownUsers,

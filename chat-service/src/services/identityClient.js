@@ -33,6 +33,11 @@ const searchUsers = async (username) => {
     return data.users || [];
 };
 
+const listUsers = async (excludeUserId) => {
+    const data = await identityRequest(`/api/internal/users?excludeUserId=${encodeURIComponent(excludeUserId)}`);
+    return data.users || [];
+};
+
 const lookupUsers = async (userIds) => {
     const data = await identityRequest('/api/internal/users/lookup', {
         method: 'POST',
@@ -41,4 +46,4 @@ const lookupUsers = async (userIds) => {
     return data.users || [];
 };
 
-export { searchUsers, lookupUsers };
+export { listUsers, searchUsers, lookupUsers };

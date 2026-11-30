@@ -115,6 +115,7 @@ app.use('/v1/search', validateToken, proxy(SEARCH_SERVICE_URL, {
 // REST proxy for the chat service. Socket.IO connects directly to chat-service.
 app.use('/v1/chat', validateToken, proxy(CHAT_SERVICE_URL, {
     ...proxyOptions,
+    proxyReqPathResolver: (req) => `/api/chat${req.url.startsWith('/') ? req.url : `/${req.url}`}`,
     proxyReqOptDecorator: (proxyReqOpts, srcReq) => {
         proxyReqOpts.headers['content-type'] = 'application/json';
         proxyReqOpts.headers['x-request-id'] = srcReq.headers['x-request-id'] || crypto.randomUUID();
