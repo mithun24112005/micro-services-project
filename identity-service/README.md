@@ -11,6 +11,7 @@ The identity service owns account registration and authentication. It stores use
 - Exchange valid refresh tokens for new token pairs.
 - Revoke refresh tokens during logout.
 - Apply Redis-backed IP rate limiting and a stricter registration rate limit.
+- Provide a private, token-protected user lookup API for Chat Service.
 
 ## API
 
@@ -65,7 +66,7 @@ The `JWT_SECRET` must match the API gateway's value for protected gateway routes
 - **Production:** configure `MONGO_URI` as a secret environment variable in the deployment platform, using the Atlas URI for the `identity-service` database. URL-encode special characters in the database password. Do not put production credentials in `.env.example`, source code, or commits.
 - **Docker Compose:** `localhost` inside a container is not the host machine. Compose defaults to `mongodb://host.docker.internal:27017/identity-service` to reach MongoDB on the Windows host. Setting the optional root `MONGODB_URI` makes Compose use that URI instead; see the root README for setup.
 
-The application reads `process.env.MONGO_URI`, so deployments can provide the production value without changing code. The Atlas credential previously pasted into chat should be rotated before it is used.
+The application reads `process.env.MONGO_URI`, so deployments can provide the production value without changing code. If a credential has previously been exposed, rotate it before reuse.
 
 ## Run locally
 
@@ -85,3 +86,36 @@ For local development, MongoDB and Redis must be available. The service logs Mon
 - MongoDB TTL index removes expired refresh-token records.
 
 Do not store or log plaintext passwords or refresh tokens. Use unique secrets and production-grade rate limits before deployment.
+
+## Internal user API
+
+Chat Service uses these direct Identity Service endpoints. They are protected by the `X-Internal-Service-Token` header and are not exposed through the API gateway:
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/internal/users?excludeUserId=<id>` | List up to 100 public users, optionally excluding one user ID |
+| `GET` | `/api/internal/users/search?username=<query>` | Search up to 20 public usernames |
+| `POST` | `/api/internal/users/lookup` | Resolve 1–50 user IDs into public `{ id, username }` records |
+
+The internal endpoints never return email addresses or password hashes. Requests with a missing or incorrect internal token receive `401 Unauthorized`.
+
+## Configuration
+
+Add the private service token to `.env` when running outside Compose:
+
+```env
+INTERNAL_SERVICE_TOKEN=use-a-private-shared-service-token
+```
+
+The value must match Chat Service's `INTERNAL_SERVICE_TOKEN`. In Docker Compose, the root `.env` value is injected into both services.
+
+## Tests
+
+Run the targeted test suite with:
+
+```powershell
+npm ci
+npm test -- --run
+```
+
+The authentication test runs without MongoDB. The database-backed internal-user tests run only when `MONGO_URI` is configured and reachable.

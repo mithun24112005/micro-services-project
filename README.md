@@ -2,7 +2,7 @@
 
 A Node.js and Express backend split into six small services: an API gateway, identity, posts, media, search, and chat. Each service owns its routes and data operations. The services use MongoDB for persistent records, Redis for rate limiting and caching, and RabbitMQ to share post lifecycle events.
 
-This repository is intended for local development and learning. It includes a Docker Compose setup for local infrastructure and service containers, but not a production deployment configuration or a configured automated test suite.
+This repository is intended for local development and learning. It includes a Docker Compose setup for local infrastructure and service containers, plus targeted automated tests for the identity and chat services. It is not a production deployment configuration and does not yet provide a root-level CI pipeline.
 
 ## Contents
 
@@ -13,6 +13,7 @@ This repository is intended for local development and learning. It includes a Do
 - [Local setup](#local-setup)
 - [Frontend](#frontend)
 - [Run the services](#run-the-services)
+- [Testing and verification](#testing-and-verification)
 - [API reference](#api-reference)
 - [Postman quick start](#postman-quick-start)
 - [Data and event behavior](#data-and-event-behavior)
@@ -231,12 +232,35 @@ npm run dev
 
 Start the services in this order:
 
-1. Identity, post, media, and search services after their infrastructure is available.
+1. Identity, post, media, search, and chat services after their infrastructure is available.
 2. API gateway after Redis and the target services are available.
 
 Use `npm start` instead of `npm run dev` to run a service without nodemon. Logs are written to the service's `logs/` directory when the logger is run from that service folder. Log files and local environment files are ignored by Git.
 
-The search service exposes `GET http://localhost:3004/health`. The gateway exposes `GET http://localhost:3000/`. Other services do not currently define a health endpoint.
+The gateway exposes `GET http://localhost:3000/`. Search Service exposes `GET http://localhost:3004/health`. Chat Service exposes `GET http://localhost:3005/health` and `GET http://localhost:3005/ready`; `/ready` checks MongoDB and Redis. Identity, Post, and Media do not currently define dedicated health endpoints.
+
+## Testing and verification
+
+Dependencies are installed independently in each service directory. The following commands cover the currently configured automated checks:
+
+```powershell
+Push-Location .\chat-service
+npm ci
+npm test -- --run
+Pop-Location
+
+Push-Location .\identity-service
+npm ci
+npm test -- --run
+Pop-Location
+
+Push-Location .\frontend
+npm ci
+npm run build
+Pop-Location
+```
+
+Chat and identity integration tests are infrastructure-gated: MongoDB/Redis-backed cases skip when their configured endpoints are unavailable. The gateway, post, media, and search services currently do not have dedicated test files; their package `test` scripts remain explicit placeholders rather than reporting false coverage. Run `node --check` against service JavaScript files and validate the Docker Compose stack before deployment.
 
 ## API reference
 
@@ -309,6 +333,7 @@ Chat REST endpoints require a Bearer access token through the gateway. Socket.IO
 | `GET` | `/v1/chat/conversations/:conversationId` | Retrieve one conversation. |
 | `GET` | `/v1/chat/conversations/:conversationId/messages` | Retrieve cursor-paginated message history. |
 | `POST` | `/v1/chat/sync` | Synchronize messages newer than per-conversation cursors. |
+| `GET` | `/v1/chat/users` | List up to 100 public users, excluding the authenticated user. |
 | `GET` | `/v1/chat/users/search?username=<query>` | Search public usernames. |
 | `GET` | `/v1/chat/users/:userId/presence` | Read presence for the other participant in a shared conversation. |
 
@@ -339,7 +364,7 @@ Do not use the example password for a real account or environment.
 - **Post MongoDB:** post content, owner ID, media IDs, and timestamps.
 - **Media MongoDB:** Cloudinary public ID/resource type, URL, original filename, MIME type, user ID, and timestamps.
 - **Search MongoDB:** post ID, owner ID, content, and timestamps, with a text index on content.
-- **Redis:** API gateway rate-limit state, identity rate-limit state, post response caches, and search result caches.
+- **Redis:** API gateway and identity rate-limit state, post and search caches, chat presence, chat message rate limiting, and Socket.IO adapter distribution.
 - **RabbitMQ:** the durable `facebook_events` direct exchange carries `post.created` and `post.deleted`.
 - **Search cache:** normalized queries are cached for 180 seconds and invalidated when post-created or post-deleted events are processed.
 - **Post cache:** post lists and individual posts are cached for up to 300 seconds; create/delete operations invalidate post-list keys and delete removes the individual post key.
@@ -353,13 +378,13 @@ Each service has a matching `.env.example`; this table summarizes the common var
 
 | Variable | Used by | Description |
 |---|---|---|
-| `PORT` | All services | HTTP listener port. Defaults are 3000–3004 as listed above. |
+| `PORT` | All services | HTTP listener port. Defaults are 3000–3005 as listed above. |
 | `NODE_ENV` | All services | Environment label, commonly `development` locally. |
-| `MONGO_URI` | Identity, post, media, search | MongoDB connection string. Under Compose, defaults to host MongoDB with a separate database per service; optional root `MONGODB_URI` overrides all four. |
-| `REDIS_URL` | Gateway, identity, post, search | Redis connection string. |
+| `MONGO_URI` | Identity, post, media, search, chat | MongoDB connection string. Under Compose, defaults to host MongoDB with a separate database per service; optional root `MONGODB_URI` overrides all five. |
+| `REDIS_URL` | Gateway, identity, post, search, chat | Redis connection string. |
 | `REDIS_KEY_PREFIX` | Chat | Redis key namespace, normally `chat:`. |
 | `RABBITMQ_URL` | Post, media, search | RabbitMQ AMQP connection string. |
-| `JWT_SECRET` | Gateway and identity | Shared secret for signing and validating access tokens. |
+| `JWT_SECRET` | Gateway, identity, and chat | Shared secret for signing and validating access tokens. |
 | `IDENTITY_SERVICE_URL` | Gateway | Identity upstream, normally `http://localhost:3001`. |
 | `POST_SERVICE_URL` | Gateway | Post upstream, normally `http://localhost:3002`. |
 | `MEDIA_SERVICE_URL` | Gateway | Media upstream, normally `http://localhost:3003`. |
@@ -398,10 +423,12 @@ Each service has a matching `.env.example`; this table summarizes the common var
 | Media upload says no file was uploaded | Use `multipart/form-data` with a file field named exactly `file`; keep the file at or below 5 MB. |
 | Search returns no matches | Ensure the post was created successfully, wait for the `post.created` event, and search for a word in its content. |
 | Search or media deletion appears delayed | Check the relevant service logs and RabbitMQ consumer status; event processing is asynchronous. |
+| Chat REST requests fail through the gateway | Check `CHAT_SERVICE_URL`, confirm Chat Service is listening on port `3005`, and call its `/health` and `/ready` endpoints directly. |
+| Chat socket stays offline | Confirm `VITE_CHAT_SOCKET_URL` points to Chat Service and that the browser origin is listed in `SOCKET_IO_ALLOWED_ORIGINS`. |
 
 ## Known limitations
 
-- Package `test` scripts are placeholders; no automated project test suite is configured.
+- Targeted automated coverage exists for identity and chat; the gateway, post, media, and search services still need dedicated behavioral tests.
 - The gateway and service rate limits are local configuration and need production review.
 - Search results are not currently filtered by the requesting user.
 - Media listing currently returns all media records rather than filtering by user.

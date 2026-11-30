@@ -1,15 +1,17 @@
 # API Gateway
 
-The API gateway is the public HTTP entry point for the microservices. It listens on port `3000` by default, applies security headers, CORS and a Redis-backed rate limit, validates access tokens for protected routes, and forwards requests to the identity, post, media, or search service.
+The API gateway is the public HTTP entry point for the microservices. It listens on port `3000` by default, applies security headers, CORS and a Redis-backed rate limit, validates access tokens for protected routes, and forwards requests to the identity, post, media, search, or chat service.
 
 ## Responsibilities
 
 - Provide one client-facing host for all backend services.
 - Forward identity routes to the identity service.
-- Validate Bearer access tokens before forwarding post, media, and search requests.
-- Forward the token's `id` claim as `X-User-Id` for internal service authentication.
+- Validate Bearer access tokens before forwarding post, media, search, and chat REST requests.
+- Forward the token's `id` claim as `X-User-Id` to the post, media, and search services.
 - Apply a shared request limit of 150 requests per IP per 15 minutes using Redis.
 - Log incoming requests and upstream response status.
+
+Socket.IO does not pass through the gateway. Browser clients connect directly to Chat Service on port `3005`; the gateway only proxies Chat Service's REST API.
 
 The gateway does not own application records. MongoDB writes occur in the respective services.
 
@@ -29,6 +31,14 @@ The gateway does not own application records. MongoDB writes occur in the respec
 | `POST` | `/v1/media/upload` | Media `/api/media/upload` | Bearer token |
 | `GET` | `/v1/media/get-all` | Media `/api/media/get-all` | Bearer token |
 | `GET` | `/v1/search/search?query=...` | Search `/search/search?query=...` | Bearer token |
+| `POST` | `/v1/chat/conversations` | Chat `/api/chat/conversations` | Bearer token |
+| `GET` | `/v1/chat/conversations` | Chat `/api/chat/conversations` | Bearer token |
+| `GET` | `/v1/chat/conversations/:conversationId` | Chat `/api/chat/conversations/:conversationId` | Bearer token |
+| `GET` | `/v1/chat/conversations/:conversationId/messages` | Chat `/api/chat/conversations/:conversationId/messages` | Bearer token |
+| `POST` | `/v1/chat/sync` | Chat `/api/chat/sync` | Bearer token |
+| `GET` | `/v1/chat/users` | Chat `/api/chat/users` | Bearer token |
+| `GET` | `/v1/chat/users/search?username=...` | Chat `/api/chat/users/search?username=...` | Bearer token |
+| `GET` | `/v1/chat/users/:userId/presence` | Chat `/api/chat/users/:userId/presence` | Bearer token |
 
 The media proxy preserves the multipart body and boundary. Do not add JSON body parsing or overwrite its multipart `Content-Type` in the media proxy configuration.
 
@@ -46,6 +56,7 @@ Create `.env` from `.env.example` in this directory.
 | `POST_SERVICE_URL` | Post upstream | `http://localhost:3002` |
 | `MEDIA_SERVICE_URL` | Media upstream | `http://localhost:3003` |
 | `SEARCH_SERVICE_URL` | Search upstream | `http://localhost:3004` |
+| `CHAT_SERVICE_URL` | Chat REST upstream | `http://localhost:3005` |
 
 ## Run locally
 
@@ -56,7 +67,7 @@ Copy-Item .env.example .env
 npm run dev
 ```
 
-Start Redis and the upstream services first. Use `npm start` for a non-nodemon run.
+Start Redis and the upstream services, including Chat Service when using messaging, before starting the gateway. Use `npm start` for a non-nodemon run.
 
 ## Authentication notes
 
@@ -66,7 +77,7 @@ Direct service ports are intended for local development. Do not expose services 
 
 ## Rate limit and diagnostics
 
-Requests are limited to 150 per IP during a 15-minute window. Redis must be available for the configured rate-limit store. A proxy error usually means the upstream is stopped, listening on another port, or configured with a bad URL.
+Requests are limited to 150 per IP during a 15-minute window. Redis must be available for the configured rate-limit store. A proxy error usually means the upstream is stopped, listening on another port, or configured with a bad URL. Chat REST proxy failures should be checked against `CHAT_SERVICE_URL`; realtime socket failures should be checked against Chat Service's `SOCKET_IO_ALLOWED_ORIGINS` setting instead.
 
 The gateway root response is a simple process check:
 
