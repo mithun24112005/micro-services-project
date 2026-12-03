@@ -188,11 +188,11 @@ export default function MessagesPage() {
           {historyLoading ? <div className="message-skeletons" aria-busy="true" aria-label="Loading messages"><MessageSkeleton /><MessageSkeleton own /><MessageSkeleton /></div> : <>{messages.map((message) => <MessageBubble key={message.id || message.clientMessageId} message={message} own={String(message.senderId) === String(user.id)} />)}{pending.map((message) => <MessageBubble key={message.id} message={message} own pending />)}{failed.map((message) => <MessageBubble key={`failed-${message.clientMessageId}`} message={message} own failed onRetry={() => send(message.body, message.clientMessageId)} />)}</>}
         </div>
         <form className="message-composer" onSubmit={(event) => { event.preventDefault(); send(); }}>
-          <textarea value={compose} onChange={(event) => setCompose(event.target.value)} maxLength={4000} placeholder={connection === 'online' ? 'Write a message…' : 'Reconnecting to chat…'} disabled={connection !== 'online'} aria-label="Message" onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); send(); } }} />
+          <textarea value={compose} onChange={(event) => setCompose(event.target.value)} maxLength={4000} placeholder={connection === 'online' ? 'Write a message...' : 'Reconnecting to chat...'} disabled={connection !== 'online'} aria-label="Message" onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); send(); } }} />
           <button className="send-button" disabled={!compose.trim() || connection !== 'online'} aria-label="Send message"><Send size={17} /></button>
-          <small>Enter to send · Shift + Enter for a new line</small>
+          <small>Enter to send. Shift + Enter for a new line.</small>
         </form>
-      </> : <EmptyState icon={UsersRound} eyebrow="A quieter kind of social" title="Choose someone to start chatting.">Pick a member from the sidebar. A direct conversation is created only when you choose to start one.</EmptyState>}
+      </> : <EmptyState icon={UsersRound} eyebrow="Messages" title="Select a contact to start a conversation.">Choose a person from the list. A conversation starts when you select a contact.</EmptyState>}
     </section>
   </div>;
 }

@@ -14,7 +14,7 @@ export const fullTime = (value) => value ? new Date(value).toLocaleString([], { 
 
 export const todayLabel = (value = new Date()) => new Intl.DateTimeFormat([], { weekday: 'long', month: 'long', day: 'numeric' }).format(value);
 
-export const shortId = (value) => value ? `${String(value).slice(0, 6)}…${String(value).slice(-4)}` : 'unknown member';
+export const shortId = (value) => value ? `${String(value).slice(0, 6)}...${String(value).slice(-4)}` : 'unknown member';
 
 export const errorMessage = (error, fallback = 'Something went wrong. Please try again.') => {
   if (error?.response?.status === 404 && error?.config?.url?.includes('/chat/')) {

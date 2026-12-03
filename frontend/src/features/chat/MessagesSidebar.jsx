@@ -115,7 +115,7 @@ export default function MessagesSidebar({ mobile = false }) {
       <Search size={16} aria-hidden="true" />
       <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search contacts" aria-label="Search contacts" />
     </label>
-    <div className="chat-section-heading"><span>People <span className={`context-live ${connection}`}><Circle size={7} fill="currentColor" />{statusLabel}</span></span><span>{contacts.length || '—'}</span></div>
+    <div className="chat-section-heading"><span>People <span className={`context-live ${connection}`}><Circle size={7} fill="currentColor" />{statusLabel}</span></span><span>{contacts.length}</span></div>
     <div className="conversation-list contact-list">
       {users.isLoading && [1, 2, 3, 4].map((item) => <ConversationSkeleton key={item} />)}
       {users.isError && <div className="chat-list-error"><Notice>{errorMessage(users.error, 'Could not load members.')}</Notice><button className="button button-ghost" onClick={() => users.refetch()}>Retry</button></div>}
@@ -138,7 +138,7 @@ export default function MessagesSidebar({ mobile = false }) {
 function NewConversation({ username, setUsername, users, onChoose, error, searchError, onClose }) {
   const query = username.trim();
   const emptyCopy = query.length < 2 ? 'Type at least two characters to search for another member.' : searchError ? 'Check that the API gateway and chat service are running, then try again.' : 'No matching members found.';
-  return <Modal title="Who’s on your mind?" eyebrow="Start a thread" onClose={onClose}>
+  return <Modal title="Start a conversation" eyebrow="New conversation" onClose={onClose}>
     <div className="search-field compact"><Search size={17} /><input autoFocus value={username} onChange={(event) => setUsername(event.target.value)} placeholder="Search username" aria-label="Search username" /></div>
     {error && <Notice>{error}</Notice>}
     {searchError && <Notice>{searchError}</Notice>}

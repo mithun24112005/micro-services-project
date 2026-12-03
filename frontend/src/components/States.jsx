@@ -1,4 +1,4 @@
-import { LoaderCircle, Sparkles } from 'lucide-react';
+import { Info, LoaderCircle } from 'lucide-react';
 
 export function Spinner({ label = 'Loading' }) { return <span className="spinner-wrap"><LoaderCircle className="spinner" size={18} />{label}</span>; }
 
@@ -16,6 +16,6 @@ export function MessageSkeleton({ own = false }) {
   return <div className={`message-skeleton ${own ? 'own' : ''}`} aria-hidden="true"><Skeleton className="skeleton-message" /></div>;
 }
 
-export function EmptyState({ icon: Icon = Sparkles, eyebrow = 'Nothing here yet', title, children, action }) {
+export function EmptyState({ icon: Icon = Info, eyebrow = 'No content', title, children, action }) {
   return <div className="empty-state"><span className="empty-icon"><Icon size={22} /></span><p className="eyebrow">{eyebrow}</p><h3>{title}</h3>{children && <p className="muted">{children}</p>}{action}</div>;
 }

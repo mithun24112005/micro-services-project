@@ -3,7 +3,7 @@ import { X } from 'lucide-react';
 
 const focusableSelector = 'button:not([disabled]), [href], input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-export default function Modal({ title, eyebrow = 'Lattice studio', children, onClose }) {
+export default function Modal({ title, eyebrow = 'Dialog', children, onClose }) {
   const dialogRef = useRef(null);
   const titleId = useId();
 
